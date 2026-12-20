@@ -44,8 +44,16 @@ local install given by an environment variable and are skipped without it. Publi
 
 ## Branches
 
-`main`, linear history, rebase only, never a merge commit. Conventional Commits in English.
+`main`: the working branch, commits go straight there without a PR. Linear history, rebase only, never a merge
+commit. Conventional Commits in English.
 
 ## Issues
 
-The backlog is the issue list of `Laconiq/rebricked-studio`, in English, with a type label.
+The backlog is the issue list of `Laconiq/rebricked-studio`. No parallel list in a file. Same workflow as the mod:
+
+- **Record**: the `create-ticket` skill of the `workflow` plugin, or `gh issue create` in English with a type label and
+  a domain label. Everything noticed and left for later goes there.
+- **Work on**: the `work` skill of the same plugin (`/work 1`). Configuration: `.claude/toolkit.json` and
+  `.claude/toolkit/work.md`.
+- **Close**: `Closes #1` in the commit message; the issue closes when the commit lands on `main`.
+- "What is left to do?": answer from `gh issue list`.

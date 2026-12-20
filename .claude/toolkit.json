@@ -1,0 +1,48 @@
+{
+  "project": "Rebricked Studio",
+  "lang": "en",
+  "read": ["AGENTS.md", "README.md"],
+  "git": {
+    "base": "main",
+    "flow": "direct",
+    "merge": "agent",
+    "branch": "{type}/{key}-{slug}",
+    "requiredChecks": [],
+    "afterMerge": "from the main folder: git worktree remove ../rebricked-studio-<id>, then delete the local and remote branch once it is on origin/main (.claude/toolkit/work.md)"
+  },
+  "tracker": {
+    "kind": "github",
+    "github": {
+      "repo": "Laconiq/rebricked-studio",
+      "inProgressLabel": "in-progress",
+      "closeKeyword": "Closes"
+    },
+    "labels": {
+      "type": {
+        "bug": "wrong output: a file the game refuses, misreads or crashes on, or a broken round trip",
+        "enhancement": "a new format, title, command or editor feature",
+        "decision": "a choice to make before coding"
+      },
+      "domain": {
+        "formats": "reading and writing game files: archives, scenes, collision, level files, gizmos",
+        "characters": "models, skeletons, animations, portraits, roster",
+        "cli": "the command line tool",
+        "blender": "the Python module and the Blender add-on",
+        "editor-ui": "the editor's own window",
+        "titles": "a new TT Games title or version layer",
+        "tooling": "tests, CI, build, release, agent configuration"
+      },
+      "domainMax": 2,
+      "extra": {
+        "mod": "needed by the Rebricked mod: link the counterpart issue in Laconiq/lego-potc-rebricked"
+      }
+    },
+    "routing": {
+      "decision": "no code: present the options, record the answer as a comment, propose the implementation issue"
+    }
+  },
+  "checks": {
+    "build": ["cargo build --workspace"],
+    "test": ["cargo test --workspace", "cargo clippy --workspace -- -D warnings", "cargo fmt --check"]
+  }
+}
