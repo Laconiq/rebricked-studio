@@ -1,0 +1,46 @@
+# Rebricked Studio
+
+Rules for agents working in this repository: Claude Code reads them through `CLAUDE.md`, ChatGPT (Codex) directly.
+
+A modding toolkit and editor in Rust for the TT Games LEGO titles: `README.md`. The repository is private while it is
+being tried out.
+
+## Language
+
+English for code, comments, identifiers, documentation, commit messages, issues and releases. Talking with Bastien in
+chat stays in French.
+
+## Sister project: the mod
+
+[Rebricked](https://github.com/Laconiq/lego-potc-rebricked) (local clone `S:\Git\lego-potc-remaster`) is the first
+user of this editor. Its "The editor: a sister project" section of `AGENTS.md` holds the shared rules.
+
+- **The mod goes through the editor.** When the mod needs something the editor cannot do, it files an issue here,
+  labelled `mod`. That issue links its counterpart there.
+- **When a feature is ready to adopt** or a mod tool can be retired, file an issue in the mod repository with the
+  `editor` label, linking the issue here.
+- **Porting a mod tool**: its Python version (`tools/nu20.py`, `level.py`, `terr.py`, `led.py`, `dat.py`, `lz2k.py`,
+  `patchdat.py`, `seamless_patch.py`...) is the reference. The editor must produce byte-identical output before the mod
+  retires it. Format findings so far: `docs/nu20.md` in the mod repository.
+
+## Design
+
+- **One version layer per title** from the first commit: never assume LEGO Pirates of the Caribbean (NU20 version 18)
+  outside its layer. A chunk version or object count that differs between titles belongs in that layer.
+- **Round trip first**: reading then writing an unchanged file gives the same bytes, checked over every file of the
+  game, before any editing feature is built on it.
+- **Test in game**: a written scene must load AND the level must be left. A wrong object count often passes the load
+  and breaks the next level.
+
+## No game content, ever
+
+`extracted/`, dumps, textures, captures and any file from a game are never committed. Tests needing game files read a
+local install given by an environment variable and are skipped without it. Public CI runs on synthetic files only.
+
+## Branches
+
+`main`, linear history, rebase only, never a merge commit. Conventional Commits in English.
+
+## Issues
+
+The backlog is the issue list of `Laconiq/rebricked-studio`, in English, with a type label.
