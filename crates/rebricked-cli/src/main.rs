@@ -297,6 +297,7 @@ fn check(
         parts: Vec<String>,
         opaque: Vec<String>,
         counted: bool,
+        size: usize,
     }
     let outcomes: Vec<Outcome> = paths
         .par_iter()
@@ -307,6 +308,7 @@ fn check(
                 parts: vec![],
                 opaque: vec![],
                 counted: false,
+                size: 0,
             };
             let data = match game.archives[a].read(e) {
                 Ok(d) => d,
@@ -315,6 +317,7 @@ fn check(
                     return o;
                 }
             };
+            o.size = data.len();
             match Scene::parse(&data, Some(game.layer)) {
                 Err(err) => o.error = Some(format!("parse: {err}")),
                 Ok(s) => {
@@ -348,14 +351,21 @@ fn check(
         })
         .collect();
     let mut typed: BTreeMap<String, usize> = BTreeMap::new();
-    let mut opaque: HashMap<String, usize> = HashMap::new();
+    // per reason: how many scenes, and the smallest one (to study it)
+    let mut opaque: HashMap<String, (usize, usize, String)> = HashMap::new();
     let mut counted = 0;
     for o in &outcomes {
         for p in &o.parts {
             *typed.entry(p.clone()).or_default() += 1;
         }
         for p in &o.opaque {
-            *opaque.entry(p.clone()).or_default() += 1;
+            let e = opaque
+                .entry(p.clone())
+                .or_insert((0, usize::MAX, String::new()));
+            e.0 += 1;
+            if o.size < e.1 {
+                (e.1, e.2) = (o.size, o.path.clone());
+            }
         }
         counted += o.counted as usize;
         if let Some(e) = &o.error {
@@ -375,9 +385,9 @@ fn check(
     }
     println!("Opaque:");
     let mut opaque: Vec<_> = opaque.into_iter().collect();
-    opaque.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    for (k, n) in opaque {
-        println!("  {n:>5} {k}");
+    opaque.sort_by(|a, b| b.1.0.cmp(&a.1.0).then(a.0.cmp(&b.0)));
+    for (k, (n, size, path)) in opaque {
+        println!("  {n:>5} {k}  [smallest: {path}, {size} bytes]");
     }
     if failed > 0 {
         bail!("{failed} failures");

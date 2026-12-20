@@ -4,7 +4,9 @@
 //! its own. The readers are those of the game's scene reader (`0x4d7a90`), in its order. A branch never met in a
 //! file yet is [`G::Unknown`].
 
-use super::grammar::{G, array, ptr, seq, since, times};
+use super::grammar::{Ctx, G, Value, array, ptr, seq, since, times};
+use super::serial::Reader;
+use crate::error::Result;
 
 /// `0x4cdca0` -> `0x50a150`: `LMDT`, one entry per lightmap (`0x509f80`, 0x2c bytes in memory).
 pub fn lightmaps() -> G {
@@ -110,23 +112,102 @@ fn light_base(v: u32) -> G {
     seq(f)
 }
 
-/// `0x4d31f0`: `TANB` (0x50-byte entries, `0x4cfe80`), then a float (30.0 in the files read).
+/// `0x4d31f0`: `TANB` (`0x4cfe80` per entry), then a float (30.0 in the files read).
 pub fn tanb() -> G {
-    seq([
-        G::Chunk("TANB", |_| array(G::Unknown("TANB entry (0x4cfe80)"))),
-        G::F32,
-    ])
+    seq([G::Chunk("TANB", |v| array(tanb_entry(v))), G::F32])
 }
 
-/// `0x4cde00` -> `0x50b0d0`: `ALA3`, three arrays (`0x50a290`, 0xac bytes; 0x1c bytes; `0x50a710`, 0x78 bytes).
+/// `0x4cfe80` (0x50 bytes in memory): a u32 and a u16; eight u16 and twice eight bytes (version 3 reads these
+/// another way, `0x4cbed0`); two u16 arrays, keys (`0x4cb460`), and a curve behind a pointer.
+fn tanb_entry(v: u32) -> G {
+    if v == 3 {
+        return G::Unknown("TANB entry at version 3 (0x4cbed0)");
+    }
+    let mut f = vec![G::U32, G::U16];
+    f.extend(times(8, G::U16));
+    f.extend(times(16, G::U8));
+    f.extend([
+        array(G::U16),
+        array(G::U16),
+        array(seq([
+            G::U32,
+            G::U16,
+            G::U16,
+            G::U8,
+            G::U8,
+            G::U8,
+            G::U8,
+            G::U8,
+        ])),
+        ptr(G::Custom(ani9)),
+    ]);
+    seq(f)
+}
+
+/// `0x50a710`, an animation curve (`ANI9`, 0x78 bytes in memory): a fixed head (two more floats when bit 0x80 of
+/// its fourth flag byte is set), five arrays, then per code of the first u16 array the values that code carries:
+/// 1 and 6 a u32, 7 and 9 four u16, 8 and 10 four bytes, 11 four floats, the others none.
+pub fn ani9(r: &mut Reader, cx: &Ctx) -> Result<Value> {
+    let mut f = vec![G::U32];
+    f.extend(times(6, G::U16));
+    f.extend(times(4, G::U8));
+    f.extend([G::U16, G::F32, G::F32]);
+    let mut head = match seq(f).read(r, cx)? {
+        Value::Seq(v) => v,
+        _ => unreachable!(),
+    };
+    if head[10].u8().is_some_and(|b| b & 0x80 != 0) {
+        head.push(G::F32.read(r, cx)?);
+        head.push(G::F32.read(r, cx)?);
+    }
+    let arrays = seq([
+        array(G::U16),
+        array(G::U16),
+        array(G::U16),
+        array(seq([G::F32, G::F32])),
+        G::Bytes,
+        G::Bytes,
+    ])
+    .read(r, cx)?;
+    let codes: Vec<u16> = arrays.fields()[0]
+        .items()
+        .iter()
+        .filter_map(Value::u16)
+        .collect();
+    let mut data = Vec::new();
+    for c in codes {
+        let g = match c {
+            1 | 6 => G::U32,
+            7 | 9 => seq(times(4, G::U16)),
+            8 | 10 => seq(times(4, G::U8)),
+            11 => seq(times(4, G::F32)),
+            _ => continue,
+        };
+        data.push(g.read(r, cx)?);
+    }
+    Ok(Value::Seq(vec![Value::Seq(head), arrays, Value::Seq(data)]))
+}
+
+/// `0x4cde00` -> `0x50b0d0`: `ALA3`, three arrays: placements (`0x50a290`), float tracks (`0x50aed0`) and curves
+/// (`0x50a710`).
 pub fn ala3() -> G {
-    ptr(G::Chunk("ALA3", |_| {
+    ptr(G::Chunk("ALA3", |v| {
         seq([
-            array(G::Unknown("ALA3 entry (0x50a290)")),
-            array(G::Unknown("ALA3 entry (0x50aed0)")),
-            array(G::Unknown("ALA3 entry (0x50a710)")),
+            array(ala3_entry(v)),
+            array(seq([G::U16, array(G::F32), G::Bytes])),
+            array(G::Custom(ani9)),
         ])
     }))
+}
+
+/// `0x50a290` (0xac bytes in memory): a matrix, four floats, five flags, two floats, a u16, a u32, a u16, and from
+/// `ALA3` version 2 one more u16.
+fn ala3_entry(v: u32) -> G {
+    let mut f: Vec<G> = times(20, G::F32).collect();
+    f.extend(times(5, G::U8));
+    f.extend([G::F32, G::F32, G::U16, G::U32, G::U16]);
+    f.extend(when(v >= 2, G::U16));
+    seq(f)
 }
 
 /// `0x4cebf0`: `PORT`, then from `NU20` version 0x10 a pointer read by `0x4d2510`.

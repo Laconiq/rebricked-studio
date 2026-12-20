@@ -4,7 +4,7 @@
 //! The game's readers are followed function by function (the mod's `tools/re/emu.py` logs every read). A branch not
 //! seen in any file yet is [`G::Unknown`]: reading it fails, so the part stays opaque instead of being guessed.
 
-use super::serial::{Reader, Writer};
+use super::serial::{Header, Reader, Writer};
 use crate::error::{Result, format};
 use crate::layers::Layer;
 
@@ -29,6 +29,9 @@ pub enum G {
     Since(u32, Box<G>),
     /// A branch whose layout is not known yet.
     Unknown(&'static str),
+    /// Read by code, for a layout that depends on values read before (`tail::ani9`). The value it gives writes
+    /// itself back like any other.
+    Custom(fn(&mut Reader, &Ctx) -> Result<Value>),
 }
 
 /// What was read, in the shape of its grammar.
@@ -43,6 +46,8 @@ pub enum Value {
     /// An array or a pointer: empty for a null header.
     Array(Vec<Value>),
     Bytes(Vec<u8>),
+    /// An array, pointer or byte array stored as a reference to an object read before, kept as written.
+    Ref(Header),
     Chunk {
         tag: &'static str,
         version: u32,
@@ -91,9 +96,37 @@ impl G {
                     .map(|g| g.read(r, cx))
                     .collect::<Result<_>>()?,
             ),
-            G::Array(item) => Value::Array(r.array(|r| item.read(r, cx))?),
-            G::Ptr(item) => Value::Array(r.pointer(|r| item.read(r, cx))?.into_iter().collect()),
-            G::Bytes => Value::Bytes(r.bytes()?),
+            G::Array(item) | G::Ptr(item) => {
+                let at = r.p;
+                match r.header()? {
+                    Header::Null => Value::Array(vec![]),
+                    Header::New(n) => {
+                        if matches!(self, G::Ptr(_)) && n != 1 {
+                            return format(at, format!("a pointer to {n} items"));
+                        }
+                        if n as usize > r.d.len() - r.p {
+                            return format(at, format!("array of {n} items"));
+                        }
+                        r.register();
+                        Value::Array((0..n).map(|_| item.read(r, cx)).collect::<Result<_>>()?)
+                    }
+                    h => Value::Ref(h),
+                }
+            }
+            G::Bytes => {
+                let at = r.p;
+                match r.header()? {
+                    Header::Null => Value::Bytes(vec![]),
+                    Header::New(n) => {
+                        if n as usize > r.d.len() - r.p {
+                            return format(at, format!("{n} bytes"));
+                        }
+                        r.register();
+                        Value::Bytes(r.raw(n as usize)?.to_vec())
+                    }
+                    h => Value::Ref(h),
+                }
+            }
             G::Chunk(tag, body) => {
                 let at = r.p;
                 let version = r.chunk(tag)?;
@@ -120,6 +153,7 @@ impl G {
                 }
             }
             G::Unknown(what) => return format(r.p, format!("{what}: layout not known yet")),
+            G::Custom(read) => read(r, cx)?,
         })
     }
 }
@@ -137,6 +171,7 @@ impl Value {
                     w.raw(b);
                 }
             }
+            Value::Ref(h) => w.header(*h),
             Value::Chunk { tag, version, body } => {
                 w.chunk(tag, *version);
                 body.write(w);
@@ -150,6 +185,20 @@ impl Value {
         match self {
             Value::Array(v) => v,
             _ => &[],
+        }
+    }
+
+    pub fn u8(&self) -> Option<u8> {
+        match self {
+            Value::U8(v) => Some(*v),
+            _ => None,
+        }
+    }
+
+    pub fn u16(&self) -> Option<u16> {
+        match self {
+            Value::U16(v) => Some(*v),
+            _ => None,
         }
     }
 
