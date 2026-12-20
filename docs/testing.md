@@ -94,3 +94,12 @@ Result of milestone 1: `1-1portroyal_a_nxg.gsc` with every textured material set
 harbor, loading Tortuga A and going back to the harbor caused no crash. Changing the diffuse colour of 7 façade
 materials showed nothing in the forge's view: either the shader ignores that field or those materials were not in view.
 It is not settled.
+
+## Releasing
+
+Set `version` in the workspace `Cargo.toml`, commit, then push a tag `v<version>` (a suffix such as `v0.2.0-rc.1` makes a
+pre-release). `.github/workflows/release.yml` refuses a tag that does not name the workspace version, builds and tests
+the CLI for Windows x86_64, Linux x86_64 and macOS (Apple Silicon and Intel), publishes
+`rebricked-<tag without v>-<target>.<zip|tar.gz>` with a `.sha256` each, then downloads every asset on its own system,
+checks it and runs `--version`. `rebricked update` installs the latest stable release (`--check` only tells, `--tag`
+picks one); it was tried end to end against a test pre-release on 2026-12-20.
