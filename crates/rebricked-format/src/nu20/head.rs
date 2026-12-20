@@ -62,9 +62,10 @@ pub struct Texture {
     pub u_38: u32,
     /// Source path of the texture (`.nut`), or `Lightmap`, with its terminating zero.
     pub name: Vec<u8>,
+    /// From `TXGH` version 6 (0 before).
     pub u_3c: u32,
     pub u_40: u32,
-    /// 1, 2, 3... over the named textures, 0 for a lightmap.
+    /// 1, 2, 3... over the named textures, 0 for a lightmap. From `TXGH` version 7 (0 before).
     pub number: u16,
 }
 
@@ -85,7 +86,7 @@ impl Textures {
         r.pointer(|r| {
             let version = r.chunk("TXGH")?;
             let slots = r.array(|r| r.u32())?;
-            let entries = r.array(|r| {
+            let entries = r.array(move |r| {
                 Ok(Texture {
                     hash: r.raw(16)?.try_into().unwrap(),
                     width: r.u32()?,
@@ -99,9 +100,9 @@ impl Textures {
                     u_flag: r.u8()?,
                     u_38: r.u32()?,
                     name: r.bytes()?,
-                    u_3c: r.u32()?,
-                    u_40: r.u32()?,
-                    number: r.u16()?,
+                    u_3c: if version >= 6 { r.u32()? } else { 0 },
+                    u_40: if version >= 6 { r.u32()? } else { 0 },
+                    number: if version >= 7 { r.u16()? } else { 0 },
                 })
             })?;
             let u_18 = r.array(|r| r.u32())?;
@@ -126,8 +127,12 @@ impl Textures {
                 w.u8(e.u_flag);
                 w.u32(e.u_38);
                 w.bytes(&e.name);
-                w.u32s(&[e.u_3c, e.u_40]);
-                w.u16(e.number);
+                if t.version >= 6 {
+                    w.u32s(&[e.u_3c, e.u_40]);
+                }
+                if t.version >= 7 {
+                    w.u16(e.number);
+                }
             });
             w.array(&t.u_18, |w, &x| w.u32(x));
         });

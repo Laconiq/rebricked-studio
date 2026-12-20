@@ -264,7 +264,7 @@ pub fn ivol() -> G {
     }))
 }
 
-/// `0x48b400`: `IVL5` (`IVL4` entries, `ivl4`); then `0x4d40d0` (0xc8 bytes, `0x4d38f0`), from version 0xb a
+/// `0x48b400` (read from `NU20` version 0xe, which every scene of this game has): `IVL5` (`IVL4` entries, `ivl4`); then `0x4d40d0` (0xc8 bytes, `0x4d38f0`), from version 0xb a
 /// pointer (`0x51d9c0`), from version 0x11 a byte.
 pub fn ivl5() -> G {
     seq([

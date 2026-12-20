@@ -32,9 +32,9 @@ impl Layer for Potc {
         matches!(
             (tag, version),
             ("INFO", 1)
-                | ("NTBL", 0x12)
-                | ("TXGH", 7)
-                | ("BNDS", 0x12)
+                | ("NTBL", 0xf..=0x12)
+                | ("TXGH", 5..=7)
+                | ("BNDS", 0xf..=0x12)
                 | ("MESH", 0x2f)
                 | ("UMTL", 0x37 | 0x38)
                 | ("BCSH", 6)
@@ -44,7 +44,7 @@ impl Layer for Potc {
                 | ("DLGT", 0x15..=0x1b)
                 | ("TANB", 4)
                 | ("ALA3", 2)
-                | ("PORT", 2)
+                | ("PORT", 1 | 2)
                 | ("PINS", 1)
                 | ("BSCB", 2)
                 | ("IVOL", 6)
