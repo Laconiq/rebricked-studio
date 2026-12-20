@@ -100,6 +100,31 @@ fn torch_icon_is_fully_typed() {
     assert_eq!(objects, 48);
 }
 
+/// Whole levels typed from end to end, with as many objects as the game's reader registers (`tools/re/emu.py`).
+#[test]
+fn levels_are_fully_typed() {
+    let Some(game) = game() else { return };
+    for (path, objects) in [
+        ("levels/hub/hub_a/hub_a_nxg.gsc", 6136),
+        (
+            "levels/1-theblackpearl/1-1portroyal/1-1portroyal_a/1-1portroyal_a_nxg.gsc",
+            5084,
+        ),
+    ] {
+        let data = game.read(path).unwrap();
+        let s = Scene::parse(&data, None).unwrap();
+        assert!(
+            s.segments
+                .iter()
+                .all(|x| !matches!(x, Segment::Opaque { .. })),
+            "{path}"
+        );
+        let n: u32 = s.info.iter().map(|i| i.objects.unwrap()).sum();
+        assert_eq!(n, objects, "{path}");
+        assert_eq!(s.to_bytes(), data, "{path}");
+    }
+}
+
 #[test]
 fn torch_icon_colour_change_is_kept() {
     let Some(game) = game() else { return };

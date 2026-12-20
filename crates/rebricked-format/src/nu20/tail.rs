@@ -210,20 +210,35 @@ fn ala3_entry(v: u32) -> G {
     seq(f)
 }
 
-/// `0x4cebf0`: `PORT`, then from `NU20` version 0x10 a pointer read by `0x4d2510`.
+/// `0x4cebf0`: `PORT`, then from `NU20` version 0x10 a pointer to `PINS` (`0x4d2510`: lists of u16).
 pub fn port() -> G {
     seq([
         G::Chunk("PORT", |_| {
             seq([
-                array(G::Unknown("PORT entry (0x4cb930)")),
-                array(G::Unknown("PORT entry (0x4cb680)")),
+                // 0x4cb930
+                array(seq([
+                    G::U32,
+                    G::U16,
+                    G::F32,
+                    G::F32,
+                    G::F32,
+                    G::F32,
+                    G::U16,
+                    G::U16,
+                    G::U8,
+                    G::U32,
+                ])),
+                // 0x4cb680
+                array(seq([G::U32, G::U32, G::U32, G::U16]
+                    .into_iter()
+                    .chain(times(6, G::U8)))),
                 array(G::U16),
                 array(seq(times(4, G::F32))),
                 array(seq(times(3, G::F32))),
                 array(G::U16),
             ])
         }),
-        since(0x10, ptr(G::Unknown("0x4d2510"))),
+        since(0x10, ptr(G::Chunk("PINS", |_| array(array(G::U16))))),
     ])
 }
 

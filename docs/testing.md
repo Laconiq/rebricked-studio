@@ -32,13 +32,15 @@ REBRICKED_POTC="S:/SteamLibrary/steamapps/common/LEGO® Pirates of the Caribbean
 | `every_file_decompresses` | every entry of every archive, to its size (about 12 s) |
 | `every_scene_round_trips` | the 2,112 `.gsc`, read then written, same bytes |
 | `torch_icon_is_fully_typed` | `levels/compassicons/icon_torch_nxg.gsc`: every part typed; 48 objects, as the game's reader registers; 2 draws, 2 vertex and 1 index buffers, 1 material, 1 texture, `MESH` numbered from the count (first id 10) |
+| `levels_are_fully_typed` | `hub_a` and `1-1portroyal_a`: every part typed, 6,136 and 5,084 objects as the game's reader registers, same bytes |
 | `torch_icon_colour_change_is_kept` | a material's colour changed: 2 bytes differ, read back, other parts unchanged |
 
 `rebricked check <game> [regex] [--decompress]` runs the same round trip. It also prints which parts are typed and why
-the others are opaque. Results on 2026-12-20: 2,112 of 2,112 scenes identical. Typed: head 1,927, `TXGH` 1,937,
-`BNDS` 1,927, `MESH` 2,035, `UMTL` 1,771, `DISP` 2,017, `LMDT` and `CPUS` 2,112, `DLGT` 1,720, `TANB` 1,827, `ALA3`
-1,450, `PORT` 2,011, `BSCB` 1,930, `IVOL` 2,112, `IVL5` 1,815, `META` 1,863. The rest is older chunk versions and the
-entries of the tail chunks not laid out yet (issue #5): lights, `TANB`, `ALA3`, `IVL4`, `BSCB` entries.
+the others are opaque, with the smallest scene for each reason (the one to study next). Results on 2026-12-20: 2,112 of
+2,112 scenes identical. Every part after `UMTL` (`LMDT`, `CPUS`, `DLGT`, `TANB`, `ALA3`, `PORT`, `BSCB`, `IVOL`,
+`IVL5`, `META`) is typed in every scene but one (`editor_things`, whose `DISP` is version 7). The head, `TXGH`, `BNDS`
+(1,927), `MESH` (2,035), `UMTL` (1,771) and `DISP` (2,017) stay opaque at the older chunk versions some files keep
+(issue #5).
 
 ## Against the Python tools of the mod
 
@@ -52,7 +54,11 @@ These comparisons were run once for milestone 1 (#2), with throwaway scripts in 
 
 The mod's `tools/re/emu.py` runs the game's chunk readers under unicorn on `build/exe_mem.bin`. On
 `1-1portroyal_a_nxg.gsc`, the original and the edited `UMTL` read the same: 112 materials, 113 objects. Both then stop
-in `BCSH`, at an allocation the emulator does not serve (mod issue #190), so a whole scene cannot be read to its end yet.
+in `BCSH` unless the emulator gives the renderer a shader cache (mod issue #190, fixed on the mod's branch
+`fix/emu-shader-cache`); with it, every scene read so far ends where its serialized size says.
+
+The mod's `tools/re/emu_tree.py` (same branch) logs every call and read of the game's reader, indented by call depth. Each grammar in `tail.rs` was read off such a trace, then checked against the disassembly for the version
+tests.
 
 ## In game
 

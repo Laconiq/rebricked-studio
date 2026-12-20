@@ -82,6 +82,8 @@ The game reads a scene in a fixed order (`0x4d7a90`). `Scene` keeps it as a list
 one in a few lines (u8, u16, u32, f32, arrays, pointers, byte strings, chunks, fields present from a `NU20` version),
 and the same description reads it into a `grammar::Value` tree and counts its objects. The tree writes itself back.
 A branch never met in a file is `G::Unknown`: reaching it fails, and the part stays opaque instead of being guessed.
+An array stored as a reference is kept as a `Value::Ref`, as written. A layout that depends on values read before (the
+`ANI9` curves, whose data follows a list of codes) is a `G::Custom` reader; its value writes itself back like any other.
 `tail.rs` holds the grammars, each with the address of the game's reader it follows. Every part starts with a chunk,
 so an untyped part is found again by its signature and does not take the next ones with it.
 

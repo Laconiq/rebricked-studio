@@ -45,6 +45,7 @@ impl Layer for Potc {
                 | ("TANB", 4)
                 | ("ALA3", 2)
                 | ("PORT", 2)
+                | ("PINS", 1)
                 | ("BSCB", 2)
                 | ("IVOL", 6)
                 | ("IVL5", 1)
