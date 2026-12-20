@@ -1,5 +1,5 @@
 # A version tag (vX.Y.Z, the workspace version) builds every shipped binary for each target and publishes them, with
-# their SHA-256 checksums, as a GitHub Release. Asset names: <binary>-<version>-<target>.<zip|tar.gz>, which the
+# their SHA-256 checksums, as a GitHub Release. Asset names: <binary>-<tag without v>-<target>.<zip|tar.gz>, which the
 # self-update reads (issue #4). Synthetic data only, like the rest of public CI.
 name: Release
 
@@ -37,7 +37,7 @@ jobs:
             "v$version" | "v$version"-*) ;;
             *) echo "tag $GITHUB_REF_NAME, workspace version $version"; exit 1 ;;
           esac
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - run: cargo test --workspace --release --target ${{ matrix.target }}
         if: matrix.target != 'x86_64-apple-darwin'
       - run: cargo build --release --locked --target ${{ matrix.target }} -p rebricked-cli
@@ -88,7 +88,7 @@ jobs:
           - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, archive: tar.gz }
           - { os: macos-latest, target: aarch64-apple-darwin, archive: tar.gz }
-          - { os: macos-13, target: x86_64-apple-darwin, archive: tar.gz }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, archive: tar.gz }
     runs-on: ${{ matrix.os }}
     steps:
       - name: Download, check and run

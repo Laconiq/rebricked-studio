@@ -59,8 +59,10 @@ fn release(tag: Option<&str>) -> Result<Release> {
         Some(t) => format!("https://api.github.com/repos/{REPO}/releases/tags/{t}"),
         None => format!("https://api.github.com/repos/{REPO}/releases/latest"),
     };
-    let body = get(&url, "application/vnd.github+json")
-        .context("no release found (offline, or a private repository without GH_TOKEN)")?;
+    let body = get(&url, "application/vnd.github+json").context(match tag {
+        Some(t) => format!("no release {t} (or offline)"),
+        None => "no stable release yet (or offline)".to_string(),
+    })?;
     Ok(serde_json::from_slice(&body)?)
 }
 
