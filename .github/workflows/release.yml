@@ -1,0 +1,102 @@
+# A version tag (vX.Y.Z, the workspace version) builds every shipped binary for each target and publishes them, with
+# their SHA-256 checksums, as a GitHub Release. Asset names: <binary>-<version>-<target>.<zip|tar.gz>, which the
+# self-update reads (issue #4). Synthetic data only, like the rest of public CI.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, archive: tar.gz }
+          - { os: macos-latest, target: aarch64-apple-darwin, archive: tar.gz }
+          - { os: macos-latest, target: x86_64-apple-darwin, archive: tar.gz }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: The tag names the workspace version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          case "$GITHUB_REF_NAME" in
+            "v$version" | "v$version"-*) ;;
+            *) echo "tag $GITHUB_REF_NAME, workspace version $version"; exit 1 ;;
+          esac
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: cargo test --workspace --release --target ${{ matrix.target }}
+        if: matrix.target != 'x86_64-apple-darwin'
+      - run: cargo build --release --locked --target ${{ matrix.target }} -p rebricked-cli
+      - name: Package
+        shell: bash
+        run: |
+          name="rebricked-$VERSION-${{ matrix.target }}"
+          mkdir -p dist
+          bin=target/${{ matrix.target }}/release/rebricked
+          if [ "${{ matrix.archive }}" = zip ]; then
+            cp "$bin.exe" dist/ && (cd dist && 7z a "$name.zip" rebricked.exe > /dev/null && rm rebricked.exe)
+            asset="dist/$name.zip"
+          else
+            cp "$bin" dist/ && tar -czf "dist/$name.tar.gz" -C dist rebricked && rm dist/rebricked
+            asset="dist/$name.tar.gz"
+          fi
+          sum() { if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+          (cd dist && sum "$(basename "$asset")" > "$(basename "$asset").sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --generate-notes $prerelease
+
+  # The published assets, downloaded as a modder would, run on each system.
+  verify:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, archive: tar.gz }
+          - { os: macos-latest, target: aarch64-apple-darwin, archive: tar.gz }
+          - { os: macos-13, target: x86_64-apple-darwin, archive: tar.gz }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Download, check and run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "*${{ matrix.target }}*"
+          sum() { if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+          sum -c *.sha256
+          if [ "${{ matrix.archive }}" = zip ]; then 7z x -y *.zip > /dev/null; ./rebricked.exe --version; else tar -xzf *.tar.gz; ./rebricked --version; fi
