@@ -30,17 +30,17 @@ REBRICKED_POTC="<Steam library>/steamapps/common/LEGO® Pirates of the Caribbean
 |---|---|
 | `every_archive_index_round_trips` | the 6 indexes written back byte for byte |
 | `every_file_decompresses` | every entry of every archive, to its size (about 12 s) |
-| `every_scene_round_trips` | the 2,112 `.gsc`, read then written, same bytes |
+| `every_scene_round_trips` | every `.gsc` of the game reads, writes back the same bytes, and has no opaque part |
 | `torch_icon_is_fully_typed` | `levels/compassicons/icon_torch_nxg.gsc`: every part typed; 48 objects, as the game's reader registers; 2 draws, 2 vertex and 1 index buffers, 1 material, 1 texture, `MESH` numbered from the count (first id 10) |
 | `levels_are_fully_typed` | `hub_a` and `1-1portroyal_a`: every part typed, 6,136 and 5,084 objects as the game's reader registers, same bytes |
 | `torch_icon_colour_change_is_kept` | a material's colour changed: 2 bytes differ, read back, other parts unchanged |
 
 `rebricked check <game> [regex] [--decompress]` runs the same round trip. It also prints which parts are typed and why
 the others are opaque, with the smallest scene for each reason (the one to study next). Results on 2026-12-20: 2,112 of
-2,112 scenes identical. Every part after `UMTL` (`LMDT`, `CPUS`, `DLGT`, `TANB`, `ALA3`, `PORT`, `BSCB`, `IVOL`,
-`IVL5`, `META`) is typed in every scene but one (`editor_things`, whose `DISP` is version 7). Typed elsewhere: the head
-and `BNDS` in 1,927 scenes, `TXGH` 1,937, `MESH` 2,035, `UMTL` 1,863 (versions 0x37 and 0x38, which read the same),
-`DISP` 2,017. The other scenes keep older chunk versions, still opaque (issue #5).
+2,112 scenes identical and every part of every scene typed, at all the chunk versions the game's files hold (NU20
+0xf to 0x12, `UMTL` 0x2f to 0x38, `MESH` 0x2e and 0x2f, `DISP` 7 and 8, `TXGH` 5 to 7, `PORT` 1 and 2). Object counts
+match the game's own reader, run in the mod's emulator, on 126 scenes of the older versions and on `hub_a`,
+`1-1portroyal_a` and `icon_torch`.
 
 ## Against the Python tools of the mod
 

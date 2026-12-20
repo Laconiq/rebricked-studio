@@ -49,6 +49,7 @@ fn every_file_decompresses() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
+/// Every scene reads and writes back the same bytes, and every part of it is typed: no opaque segment is left.
 #[test]
 fn every_scene_round_trips() {
     let Some(game) = game() else { return };
@@ -61,7 +62,10 @@ fn every_scene_round_trips() {
             match Scene::parse(&data, Some(&Potc)) {
                 Err(e) => Some(format!("{p}: {e}")),
                 Ok(s) if s.to_bytes() != data => Some(format!("{p}: different bytes")),
-                Ok(_) => None,
+                Ok(s) => s.segments.iter().find_map(|x| match x {
+                    Segment::Opaque { reason, .. } => Some(format!("{p}: opaque, {reason}")),
+                    _ => None,
+                }),
             }
         })
         .collect();

@@ -35,7 +35,7 @@ impl Layer for Potc {
                 | ("NTBL", 0xf..=0x12)
                 | ("TXGH", 5..=7)
                 | ("BNDS", 0xf..=0x12)
-                | ("MESH", 0x2f)
+                | ("MESH", 0x2e | 0x2f)
                 | ("UMTL", 0x2f..=0x38)
                 | ("BCSH", 6)
                 | ("DISP", 7 | 8)
