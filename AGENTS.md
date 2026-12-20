@@ -29,6 +29,11 @@ user of this editor. Its "The editor: a sister project" section of `AGENTS.md` h
   outside its layer. A chunk version or object count that differs between titles belongs in that layer.
 - **Round trip first**: reading then writing an unchanged file gives the same bytes, checked over every file of the
   game, before any editing feature is built on it.
+- **Check in the game's own reader before the game**: in the mod repository, `tools/re/emu.py` runs the game's scene
+  reader under unicorn (on the mod's `build/exe_mem.bin`). It shows whether a written `.gsc` reads to exactly its
+  serialized size and lists every object the game registers. That is how the object counts were established.
+- **Smallest real scene to test against**: `levels/compassicons/icon_torch_nxg.gsc` of LEGO Pirates of the Caribbean
+  (2 draws, 1 material, 1 texture).
 - **Test in game**: a written scene must load AND the level must be left. A wrong object count often passes the load
   and breaks the next level.
 
