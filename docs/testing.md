@@ -22,7 +22,7 @@ These tests use no game files:
 Set `REBRICKED_POTC` to the game folder. Without it, these tests print a line and pass.
 
 ```bash
-REBRICKED_POTC="S:/SteamLibrary/steamapps/common/LEGO® Pirates of the Caribbean The Video Game" \
+REBRICKED_POTC="<Steam library>/steamapps/common/LEGO® Pirates of the Caribbean The Video Game" \
   cargo test --workspace --release
 ```
 
