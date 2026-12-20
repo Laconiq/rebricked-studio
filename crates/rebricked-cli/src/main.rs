@@ -75,6 +75,14 @@ enum SceneCommand {
         argb: String,
         output: PathBuf,
     },
+    /// Sets the colour map (texture slot 0, and its copy) of a material, or of `all` that have one, to a texture of
+    /// TXGH, by index or as the colour map of the material named.
+    SetTexture {
+        input: PathBuf,
+        material: String,
+        texture: String,
+        output: PathBuf,
+    },
 }
 
 fn layer(cli: &Option<String>) -> Result<Option<&'static dyn Layer>> {
@@ -454,6 +462,61 @@ fn scene(command: SceneCommand, layer: Option<&'static dyn Layer>) -> Result<()>
             std::fs::write(&output, s.to_bytes())?;
             println!(
                 "{}: material {i} ({name}) set to {colour:08x}",
+                output.display()
+            );
+        }
+        SceneCommand::SetTexture {
+            input,
+            material,
+            texture,
+            output,
+        } => {
+            let data = std::fs::read(&input)?;
+            let mut s = Scene::parse(&data, layer)?;
+            let count = s.textures().map_or(0, |t| t.entries.len());
+            let m = s.materials_mut().context("no typed UMTL in this scene")?;
+            let find = |name: &str| m.materials.iter().position(|x| x.name() == name);
+            let t = match texture.parse::<u32>() {
+                Ok(t) => t,
+                Err(_) => {
+                    let i =
+                        find(&texture).with_context(|| format!("no material named {texture}"))?;
+                    m.materials[i]
+                        .u32("colour_texture")
+                        .context("no colour_texture")?
+                }
+            };
+            if t as usize >= count {
+                bail!("texture {t} of {count}");
+            }
+            let targets: Vec<usize> = match material.as_str() {
+                "all" => (0..m.materials.len()).collect(),
+                name => vec![
+                    name.parse()
+                        .ok()
+                        .or_else(|| find(name))
+                        .with_context(|| format!("no material {name}"))?,
+                ],
+            };
+            let mut changed = 0;
+            for i in targets {
+                let mat = &mut m.materials[i];
+                // only materials with a colour map: shadow casters and plain colours stay as they are
+                let Some(Value::U32(slots)) = mat.get_mut("textures") else {
+                    continue;
+                };
+                if slots[0] == u32::MAX {
+                    continue;
+                }
+                slots[0] = t;
+                if let Some(Value::U32(c)) = mat.get_mut("colour_texture") {
+                    c[0] = t;
+                }
+                changed += 1;
+            }
+            std::fs::write(&output, s.to_bytes())?;
+            println!(
+                "{}: {changed} materials now use texture {t}",
                 output.display()
             );
         }
