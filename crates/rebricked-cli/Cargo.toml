@@ -1,0 +1,19 @@
+[package]
+name = "rebricked-cli"
+description = "Command line tool of Rebricked Studio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rebricked"
+path = "src/main.rs"
+
+[dependencies]
+rebricked-format.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+regex.workspace = true
+rayon.workspace = true

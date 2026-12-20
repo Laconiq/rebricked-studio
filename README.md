@@ -3,7 +3,8 @@
 A modding toolkit and editor for the TT Games LEGO titles: edit their maps, build new ones and add characters, in files
 that each game's own engine runs.
 
-Status: early. Nothing is usable yet.
+Status: early. LEGO Pirates of the Caribbean archives and scenes are read and written back byte for byte; editing is
+limited to a few values.
 
 ## What it will be
 
@@ -12,6 +13,34 @@ Status: early. Nothing is usable yet.
 - **A command line tool**: inspect, extract, patch, and convert to and from glTF.
 - **A Python module** used by a Blender add-on, which is the modelling editor.
 - **Later, its own editor window** for what Blender does poorly: gizmos, triggers, scripts, camera rails, roster.
+
+## Use
+
+```bash
+cargo build --release
+rebricked info <game folder>                        # archives, files by kind
+rebricked info <game folder> levels/.../x_nxg.gsc   # a scene: its chunks, typed or opaque, objects, materials
+rebricked extract <game folder> <regex> <folder>    # decompresses the matching files
+rebricked check <game folder> [regex]               # round trip: every index, every scene (--decompress: every file)
+rebricked patch PATCH.DAT path=file... [--base PATCH.DAT]
+rebricked scene rewrite|set-colour ...
+```
+
+`--game potc` names the title layer when it cannot be found from the files.
+
+## Layout
+
+- `crates/rebricked-format`: the formats. `layers/` holds one layer per title (archive index version, path hash, chunk
+  versions whose layout is known); `archive/` the `GAME*.DAT` index, LZ2K and `PATCH.DAT`; `nu20/` the scenes, read
+  and written through a mirror of the game's serializer. A part of a scene whose layout or version is not known stays as
+  opaque bytes, found by the tag of the next part, so every scene round-trips.
+- `crates/rebricked-cli`: the `rebricked` command.
+
+Tests that need the game read its folder from `REBRICKED_POTC` and are skipped without it:
+
+```bash
+REBRICKED_POTC="<game folder>" cargo test --workspace --release
+```
 
 ## Games
 
