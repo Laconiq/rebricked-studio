@@ -1,0 +1,15 @@
+[package]
+name = "rebricked-format"
+description = "Read and write the files of the TT Games LEGO titles, one version layer per title"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+rayon.workspace = true
+regex.workspace = true
