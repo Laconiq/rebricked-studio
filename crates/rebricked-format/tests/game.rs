@@ -69,7 +69,7 @@ fn every_scene_round_trips() {
 }
 
 #[test]
-fn torch_icon_is_fully_typed_up_to_disp() {
+fn torch_icon_is_fully_typed() {
     let Some(game) = game() else { return };
     let data = game.read(TORCH).unwrap();
     let s = Scene::parse(&data, None).unwrap();
@@ -90,6 +90,14 @@ fn torch_icon_is_fully_typed_up_to_disp() {
     assert_eq!(s.images.dds.len(), 1);
     // the second draw references the first draw's index buffer
     assert_eq!(mesh.draws[1].ib.unwrap().index, 0);
+    // every part typed, and as many objects as the game's reader registers (tools/re/emu.py: 48)
+    assert!(
+        s.segments
+            .iter()
+            .all(|x| !matches!(x, Segment::Opaque { .. }))
+    );
+    let objects: u32 = s.info.iter().map(|i| i.objects.unwrap()).sum();
+    assert_eq!(objects, 48);
 }
 
 #[test]

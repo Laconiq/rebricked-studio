@@ -5,10 +5,12 @@
 //! title's layer does not type) are kept as opaque bytes, found by the tag of the next part.
 
 pub mod disp;
+pub mod grammar;
 pub mod head;
 pub mod mesh;
 mod scene;
 pub mod serial;
+pub mod tail;
 pub mod umtl;
 
 pub use scene::{Images, Part, Scene, Segment, SegmentInfo};

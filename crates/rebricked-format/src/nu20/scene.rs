@@ -1,7 +1,9 @@
 use super::disp::Display;
+use super::grammar::{Ctx, G, Value};
 use super::head::{Bounds, Head, Items, Textures};
 use super::mesh::Mesh;
 use super::serial::{Reader, Writer};
+use super::tail;
 use super::umtl::Materials;
 use crate::error::{Error, Result, format};
 use crate::layers::{self, Layer};
@@ -21,24 +23,48 @@ pub enum Part {
     Mesh,
     /// `UMTL`, behind a pointer.
     Materials,
-    /// `LMDT` and `CPUS`, behind pointers: not typed yet.
-    LightmapsAndCpus,
+    /// `LMDT`, behind a pointer.
+    Lightmaps,
+    /// `CPUS`, behind a pointer.
+    Cpus,
     /// `DISP`, inline.
     Display,
-    /// `DLGT` to `META` and the rest of the scene: not typed yet.
-    Tail,
+    /// `DLGT` behind a pointer, and two arrays after it.
+    Lights,
+    /// `TANB` and a float.
+    Tanb,
+    /// `ALA3`, behind a pointer.
+    Ala3,
+    /// `PORT`, and a pointer after it.
+    Port,
+    /// `BSCB`.
+    Bscb,
+    /// `IVOL`, behind a pointer.
+    Ivol,
+    /// `IVL5`, and three fields after it.
+    Ivl5,
+    /// `META`, and a pointer after it: the end of the serialized scene.
+    Meta,
 }
 
-const PARTS: [Part; 9] = [
+const PARTS: [Part; 17] = [
     Part::Head,
     Part::Textures,
     Part::Items,
     Part::Bounds,
     Part::Mesh,
     Part::Materials,
-    Part::LightmapsAndCpus,
+    Part::Lightmaps,
+    Part::Cpus,
     Part::Display,
-    Part::Tail,
+    Part::Lights,
+    Part::Tanb,
+    Part::Ala3,
+    Part::Port,
+    Part::Bscb,
+    Part::Ivol,
+    Part::Ivl5,
+    Part::Meta,
 ];
 
 impl Part {
@@ -50,9 +76,36 @@ impl Part {
             Part::Bounds => Some((false, "BNDS")),
             Part::Mesh => Some((true, "MESH")),
             Part::Materials => Some((true, "UMTL")),
+            Part::Lightmaps => Some((true, "LMDT")),
+            Part::Cpus => Some((true, "CPUS")),
             Part::Display => Some((false, "DISP")),
+            Part::Lights => Some((true, "DLGT")),
+            Part::Tanb => Some((false, "TANB")),
+            Part::Ala3 => Some((true, "ALA3")),
+            Part::Port => Some((false, "PORT")),
+            Part::Bscb => Some((false, "BSCB")),
+            Part::Ivol => Some((true, "IVOL")),
+            Part::Ivl5 => Some((false, "IVL5")),
+            Part::Meta => Some((false, "META")),
             _ => None,
         }
+    }
+
+    /// The grammar of a part read field by field (`grammar`), if it is one.
+    fn grammar(self) -> Option<G> {
+        Some(match self {
+            Part::Lightmaps => tail::lightmaps(),
+            Part::Cpus => tail::cpus(),
+            Part::Lights => tail::lights(),
+            Part::Tanb => tail::tanb(),
+            Part::Ala3 => tail::ala3(),
+            Part::Port => tail::port(),
+            Part::Bscb => tail::bscb(),
+            Part::Ivol => tail::ivol(),
+            Part::Ivl5 => tail::ivl5(),
+            Part::Meta => tail::meta(),
+            _ => return None,
+        })
     }
 }
 
@@ -65,6 +118,8 @@ pub enum Segment {
     Mesh(Option<Mesh>),
     Materials(Option<Materials>),
     Display(Box<Display>),
+    /// A part read with its grammar (`tail`).
+    Typed(Part, Value),
     /// Parts kept as they are: their bytes, and why they are not typed.
     Opaque {
         parts: Vec<Part>,
@@ -83,6 +138,7 @@ impl Segment {
             Segment::Mesh(_) => "MESH".into(),
             Segment::Materials(_) => "UMTL".into(),
             Segment::Display(_) => "DISP".into(),
+            Segment::Typed(p, _) => format!("{p:?}"),
             Segment::Opaque { parts, .. } => {
                 format!(
                     "opaque {}",
@@ -274,6 +330,7 @@ impl Scene {
                 }
                 Segment::Materials(m) => Materials::write(m, &mut w),
                 Segment::Display(x) => x.write(&mut w),
+                Segment::Typed(_, v) => v.write(&mut w),
                 Segment::Opaque { bytes, .. } => {
                     w.raw(bytes);
                     counted = false;
@@ -416,7 +473,19 @@ fn read_part(
             check_version(r, layer, "DISP", false)?;
             Segment::Display(Box::new(Display::read(r)?))
         }
-        Part::LightmapsAndCpus | Part::Tail => return format(r.p, "not typed yet"),
+        p => {
+            let g = p.grammar().expect("every other part has a grammar");
+            Segment::Typed(
+                p,
+                g.read(
+                    r,
+                    &Ctx {
+                        layer,
+                        nu20: version,
+                    },
+                )?,
+            )
+        }
     })
 }
 
@@ -563,11 +632,8 @@ mod tests {
                     }],
                 })),
                 Segment::Materials(None),
-                Segment::Opaque {
-                    parts: vec![Part::LightmapsAndCpus],
-                    bytes: vec![0; 8],
-                    reason: String::new(),
-                },
+                Segment::Typed(Part::Lightmaps, Value::Array(vec![])),
+                Segment::Typed(Part::Cpus, Value::Array(vec![])),
                 Segment::Display(Box::new(Display {
                     version: 8,
                     source: b"scene.mb\0".to_vec(),
@@ -591,7 +657,7 @@ mod tests {
                     sprites: vec![],
                 })),
                 Segment::Opaque {
-                    parts: vec![Part::Tail],
+                    parts: PARTS[9..].to_vec(),
                     bytes: vec![0, 0, 0, 0],
                     reason: String::new(),
                 },
@@ -659,9 +725,7 @@ mod tests {
         let at = bytes.windows(4).position(|w| w == b"PSID").unwrap();
         bytes[at + 7] = 9; // DISP version 9
         let s = Scene::parse(&bytes, None).unwrap();
-        assert!(
-            matches!(&s.segments[7], Segment::Opaque { parts, .. } if parts == &[Part::Display, Part::Tail])
-        );
+        assert!(matches!(&s.segments[8], Segment::Opaque { parts, .. } if parts == &PARTS[8..]));
         assert_eq!(s.to_bytes(), bytes);
     }
 }

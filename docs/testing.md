@@ -31,13 +31,14 @@ REBRICKED_POTC="S:/SteamLibrary/steamapps/common/LEGO® Pirates of the Caribbean
 | `every_archive_index_round_trips` | the 6 indexes written back byte for byte |
 | `every_file_decompresses` | every entry of every archive, to its size (about 12 s) |
 | `every_scene_round_trips` | the 2,112 `.gsc`, read then written, same bytes |
-| `torch_icon_is_fully_typed_up_to_disp` | `levels/compassicons/icon_torch_nxg.gsc`: 2 draws, 2 vertex and 1 index buffers, 1 material, 1 texture, `MESH` numbered from the count (first id 10) |
+| `torch_icon_is_fully_typed` | `levels/compassicons/icon_torch_nxg.gsc`: every part typed; 48 objects, as the game's reader registers; 2 draws, 2 vertex and 1 index buffers, 1 material, 1 texture, `MESH` numbered from the count (first id 10) |
 | `torch_icon_colour_change_is_kept` | a material's colour changed: 2 bytes differ, read back, other parts unchanged |
 
 `rebricked check <game> [regex] [--decompress]` runs the same round trip. It also prints which parts are typed and why
 the others are opaque. Results on 2026-12-20: 2,112 of 2,112 scenes identical. Typed: head 1,927, `TXGH` 1,937,
-`BNDS` 1,927, `MESH` 2,035, `UMTL` 1,771, `DISP` 2,017. The rest is older chunk versions, plus `LMDT`, `CPUS` and the
-tail of every scene (issue #5).
+`BNDS` 1,927, `MESH` 2,035, `UMTL` 1,771, `DISP` 2,017, `LMDT` and `CPUS` 2,112, `DLGT` 1,720, `TANB` 1,827, `ALA3`
+1,450, `PORT` 2,011, `BSCB` 1,930, `IVOL` 2,112, `IVL5` 1,815, `META` 1,863. The rest is older chunk versions and the
+entries of the tail chunks not laid out yet (issue #5): lights, `TANB`, `ALA3`, `IVL4`, `BSCB` entries.
 
 ## Against the Python tools of the mod
 

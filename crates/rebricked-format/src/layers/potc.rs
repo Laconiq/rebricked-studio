@@ -39,6 +39,16 @@ impl Layer for Potc {
                 | ("UMTL", 0x38)
                 | ("BCSH", 6)
                 | ("DISP", 8)
+                | ("LMDT", 1 | 2)
+                | ("CPUS", 1)
+                | ("DLGT", 0x1b)
+                | ("TANB", 4)
+                | ("ALA3", 2)
+                | ("PORT", 2)
+                | ("BSCB", 2)
+                | ("IVOL", 6)
+                | ("IVL5", 1)
+                | ("META", 0x12)
         )
     }
 }
