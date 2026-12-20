@@ -36,6 +36,9 @@ rebricked scene rewrite|set-colour ...
   opaque bytes, found by the tag of the next part, so every scene round-trips.
 - `crates/rebricked-cli`: the `rebricked` command.
 
+Design and rules for new formats and titles: [docs/architecture.md](docs/architecture.md). Tests, the checks against
+the mod's Python tools and the in-game test: [docs/testing.md](docs/testing.md).
+
 Tests that need the game read its folder from `REBRICKED_POTC` and are skipped without it:
 
 ```bash

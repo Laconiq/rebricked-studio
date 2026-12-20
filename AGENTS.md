@@ -37,6 +37,12 @@ user of this editor. Its "The editor: a sister project" section of `AGENTS.md` h
 - **Test in game**: a written scene must load AND the level must be left. A wrong object count often passes the load
   and breaks the next level.
 
+## Where things are
+
+- How the crates, layers, opaque parts and object ids work: `docs/architecture.md`. Read it before adding a chunk.
+- How to test, including in game from the mod's isolated copy: `docs/testing.md`.
+- `rebricked check <game>` after any change to a reader or a writer: every scene must keep round-tripping.
+
 ## No game content, ever
 
 `extracted/`, dumps, textures, captures and any file from a game are never committed. Tests needing game files read a
