@@ -1,5 +1,7 @@
 //! `rebricked`: inspect, extract, check and patch the files of a TT Games LEGO title.
 
+mod update;
+
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -62,6 +64,15 @@ enum Command {
         #[command(subcommand)]
         command: SceneCommand,
     },
+    /// Installs the latest release over this executable (the only command that goes on the network).
+    Update {
+        /// Only say whether a newer version exists.
+        #[arg(long)]
+        check: bool,
+        /// Install this release tag (e.g. v0.2.0), newer or not.
+        #[arg(long)]
+        tag: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -111,6 +122,7 @@ fn main() -> Result<()> {
         } => check(&game_dir, &pattern, decompress, layer),
         Command::Patch { out, files, base } => write_patch(&out, &files, base.as_deref(), layer),
         Command::Scene { command } => scene(command, layer),
+        Command::Update { check, tag } => update::run(check, tag.as_deref()),
     }
 }
 
