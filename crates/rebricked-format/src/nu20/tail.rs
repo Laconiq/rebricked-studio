@@ -22,18 +22,92 @@ pub fn cpus() -> G {
     }))
 }
 
-/// `0x4cdd50` -> `0x48a7f0`: `DLGT`, the lights (0x340 bytes each, `0x488f20`); then `0x4cd770` (a byte and four
-/// u32 per entry) and `0x4cca40` (u16).
+/// `0x4cdd50` -> `0x48a7f0`: `DLGT`, the lights (`light`); then `0x4cd770` (a byte and four u32 per entry) and
+/// `0x4cca40` (u16).
 pub fn lights() -> G {
     seq([
         ptr(G::Chunk("DLGT", |v| {
-            seq((if v <= 1 { Some(G::U32) } else { None })
-                .into_iter()
-                .chain([array(G::Unknown("light (0x488f20)"))]))
+            seq(when(v <= 1, G::U32).into_iter().chain([array(light(v))]))
         })),
         array(seq([G::U8, G::U32, G::U32, G::U32, G::U32])),
         array(G::U16),
     ])
+}
+
+fn when(c: bool, g: G) -> Option<G> {
+    c.then_some(g)
+}
+
+fn vec3() -> G {
+    seq(times(3, G::F32))
+}
+
+/// `0x488f20`, one light at `DLGT` version `v` (0x340 bytes in memory): the common part (`0x4880e0`), then its own
+/// fields. Versions below 0x17 read their flags another way (`0x47fbe0`) and are not laid out yet.
+fn light(v: u32) -> G {
+    if v < 0x17 {
+        return G::Unknown("light before DLGT version 0x17 (0x47fbe0)");
+    }
+    let mut f = vec![light_base(v), G::U8];
+    f.extend(times(4, G::U32));
+    f.extend(times(5, G::F32));
+    if v >= 0x19 {
+        f.extend(times(5, G::F32));
+        f.push(G::U8);
+    }
+    if v >= 0x1a {
+        f.extend([G::U8, G::U8]);
+    }
+    f.extend(when(v >= 0x1b, G::U8));
+    f.push(G::U8);
+    f.extend(times(3, G::F32));
+    f.extend(when(v >= 0x1c, G::U32));
+    // the second float is read at every version when reading (written from 0x13 on)
+    f.extend([G::F32, G::F32, G::F32]);
+    f.extend(when(v >= 0x14, G::F32));
+    f.extend([
+        G::F32,
+        G::U8,
+        G::F32,
+        G::F32,
+        G::U32,
+        G::F32,
+        G::U8,
+        G::F32,
+        G::F32,
+    ]);
+    if v >= 0x18 {
+        f.extend(times(3, G::U8));
+    }
+    seq(f)
+}
+
+/// `0x4880e0`: the part shared by lights: name, flags, placement, colours and ranges.
+fn light_base(v: u32) -> G {
+    let mut f = vec![G::Bytes, G::U8];
+    f.extend(when(v >= 0x16, G::U32));
+    f.push(G::U32);
+    f.extend(when(v >= 0x12, G::U32));
+    f.extend(times(7, G::U32));
+    if v < 0x12 {
+        f.extend([vec3(), vec3(), vec3(), G::F32]);
+    } else {
+        if v < 0x15 {
+            f.extend([vec3(), vec3(), vec3(), vec3()]);
+        } else {
+            f.push(seq(times(16, G::F32)));
+        }
+        f.push(vec3());
+    }
+    f.extend([vec3(), vec3(), vec3()]);
+    f.extend(times(4, G::F32));
+    f.extend([G::U8, G::F32, G::F32]);
+    if v >= 0x13 {
+        f.extend([G::F32, G::F32]);
+    }
+    f.push(G::U32);
+    f.extend(times(7, G::F32));
+    seq(f)
 }
 
 /// `0x4d31f0`: `TANB` (0x50-byte entries, `0x4cfe80`), then a float (30.0 in the files read).

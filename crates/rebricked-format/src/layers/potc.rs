@@ -41,7 +41,7 @@ impl Layer for Potc {
                 | ("DISP", 8)
                 | ("LMDT", 1 | 2)
                 | ("CPUS", 1)
-                | ("DLGT", 0x1b)
+                | ("DLGT", 0x15..=0x1b)
                 | ("TANB", 4)
                 | ("ALA3", 2)
                 | ("PORT", 2)
