@@ -38,7 +38,7 @@ impl Layer for Potc {
                 | ("MESH", 0x2f)
                 | ("UMTL", 0x37 | 0x38)
                 | ("BCSH", 6)
-                | ("DISP", 8)
+                | ("DISP", 7 | 8)
                 | ("LMDT", 1 | 2)
                 | ("CPUS", 1)
                 | ("DLGT", 0x15..=0x1b)

@@ -1,4 +1,4 @@
-//! `DISP` (`0x4d22e0`), version 8: the display list. Commands (material, lightmap, matrix, draw...), the lists
+//! `DISP` (`0x4d22e0`), versions 7 and 8: the display list. Commands (material, lightmap, matrix, draw...), the lists
 //! indexed by them, then the placements and the glow sprites.
 
 use super::serial::{Reader, Writer};
@@ -40,6 +40,7 @@ pub struct Display {
     pub u_20: Vec<u16>,
     pub u_2c: Vec<u32>,
     pub u_38: Vec<f32>,
+    /// From version 8 (empty before).
     pub u_44: Vec<f32>,
     pub u_50: Vec<f32>,
     pub u_5c: Vec<(u32, u32)>,
@@ -72,7 +73,10 @@ impl Display {
         let blocks = r.array(|r| Ok((r.u16()?, u32s(r)?, u32s(r)?)))?;
         let u_20 = r.array(|r| r.u16())?;
         let u_2c = u32s(r)?;
-        let (u_38, u_44, u_50) = (f32s(r)?, f32s(r)?, f32s(r)?);
+        let u_38 = f32s(r)?;
+        // from version 8
+        let u_44 = if version >= 8 { f32s(r)? } else { Vec::new() };
+        let u_50 = f32s(r)?;
         let u_5c = r.array(|r| Ok((r.u32()?, r.u32()?)))?;
         let u_68 = r.array(|r| Ok((r.u32()?, r.u32()?, r.u16()?, r.u16()?, r.u32()?)))?;
         let specials = r.array(|r| {
@@ -144,7 +148,12 @@ impl Display {
         });
         w.array(&self.u_20, |w, &x| w.u16(x));
         w.array(&self.u_2c, |w, &x| w.u32(x));
-        for l in [&self.u_38, &self.u_44, &self.u_50] {
+        let lists: &[&Vec<f32>] = if self.version >= 8 {
+            &[&self.u_38, &self.u_44, &self.u_50]
+        } else {
+            &[&self.u_38, &self.u_50]
+        };
+        for l in lists {
             w.array(l, |w, &x| w.f32(x));
         }
         w.array(&self.u_5c, |w, &(a, b)| w.u32s(&[a, b]));
