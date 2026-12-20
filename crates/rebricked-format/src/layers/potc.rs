@@ -48,7 +48,8 @@ impl Layer for Potc {
                 | ("BSCB", 2)
                 | ("IVOL", 6)
                 | ("IVL5", 1)
-                | ("META", 0x12)
+                | ("IVL4", 3..=6)
+                | ("META", 0xf..=0x12)
         )
     }
 }

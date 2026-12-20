@@ -227,9 +227,15 @@ pub fn port() -> G {
     ])
 }
 
-/// `0x4d3530`: `BSCB` (`0x4d0410` per entry).
+/// `0x4d3530`: `BSCB` (`0x4d3300`): per entry a u32 and groups (`0x4d0410`), each a u32 and its edges
+/// (`0x4cbc10`: two u16 and a byte).
 pub fn bscb() -> G {
-    G::Chunk("BSCB", |_| array(G::Unknown("BSCB entry (0x4d0410)")))
+    G::Chunk("BSCB", |_| {
+        array(seq([
+            G::U32,
+            array(seq([G::U32, array(seq([G::U16, G::U16, G::U8]))])),
+        ]))
+    })
 }
 
 /// `0x4d35a0` -> `0x4d3250`: `IVOL` (stored `IVLO`), three arrays (`0x4d0850`, `0x4cfd70`, `0x4cfde0`).
@@ -243,21 +249,55 @@ pub fn ivol() -> G {
     }))
 }
 
-/// `0x48b400`: `IVL5` (`IVL4` entries, `0x48a870`); then `0x4d40d0` (0xc8 bytes, `0x4d38f0`), from version 0xb a
+/// `0x48b400`: `IVL5` (`IVL4` entries, `ivl4`); then `0x4d40d0` (0xc8 bytes, `0x4d38f0`), from version 0xb a
 /// pointer (`0x51d9c0`), from version 0x11 a byte.
 pub fn ivl5() -> G {
     seq([
-        G::Chunk("IVL5", |_| array(G::Unknown("IVL4 (0x48a870)"))),
+        G::Chunk("IVL5", |_| array(G::Chunk("IVL4", ivl4))),
         array(G::Unknown("0x4d38f0")),
         since(0xb, ptr(G::Unknown("0x51d9c0"))),
         since(0x11, G::U8),
     ])
 }
 
+/// `0x48a870`, `IVL4` at version `v`: a box (two vec3), a flag, probes (`0x476f80`: two u32 and float pairs, nine
+/// vec3), u16 groups (`0x471bd0`), its own lights (from version 3 behind a `DLGT` chunk), a flag from version 4 and
+/// entries of `0x487240` from version 5.
+fn ivl4(v: u32) -> G {
+    if v == 2 || v > 6 {
+        return G::Unknown("IVL4 version 2 or above 6");
+    }
+    let mut f = vec![
+        vec3(),
+        vec3(),
+        G::U8,
+        array(seq([G::U32, G::F32, G::U32, G::F32]
+            .into_iter()
+            .chain(times(9, vec3())))),
+        array(seq(times(8, G::U16))),
+    ];
+    f.extend(when(v > 2, G::Chunk("DLGT", |dv| array(light(dv)))));
+    f.extend(when(v >= 4, G::U8));
+    f.extend(when(
+        v >= 5,
+        array(seq([G::U32, G::F32, G::U32, G::F32, G::U32])),
+    ));
+    seq(f)
+}
+
 /// From `NU20` version 0xc, `META` (`0x4cf6f0`): a name per texture; from version 0x12 a pointer (`0x4e2b20`).
 pub fn meta() -> G {
     seq([
         since(0xc, G::Chunk("META", |_| array(G::Bytes))),
-        since(0x12, ptr(G::Unknown("0x4e2b20"))),
+        since(
+            0x12,
+            ptr(seq([
+                G::U32,
+                G::U32,
+                G::U32,
+                array(G::Unknown("0x4e1710")),
+                array(G::Unknown("0x4e1fc0")),
+            ])),
+        ),
     ])
 }
