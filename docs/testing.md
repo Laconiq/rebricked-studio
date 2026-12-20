@@ -39,7 +39,7 @@ REBRICKED_POTC="S:/SteamLibrary/steamapps/common/LEGO® Pirates of the Caribbean
 the others are opaque, with the smallest scene for each reason (the one to study next). Results on 2026-12-20: 2,112 of
 2,112 scenes identical. Every part after `UMTL` (`LMDT`, `CPUS`, `DLGT`, `TANB`, `ALA3`, `PORT`, `BSCB`, `IVOL`,
 `IVL5`, `META`) is typed in every scene but one (`editor_things`, whose `DISP` is version 7). The head, `TXGH`, `BNDS`
-(1,927), `MESH` (2,035), `UMTL` (1,771) and `DISP` (2,017) stay opaque at the older chunk versions some files keep
+(1,927), `MESH` (2,035), `UMTL` (1,863: versions 0x37 and 0x38, which read the same) and `DISP` (2,017) stay opaque at the older chunk versions some files keep
 (issue #5).
 
 ## Against the Python tools of the mod

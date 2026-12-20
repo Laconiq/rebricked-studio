@@ -241,8 +241,11 @@ impl Scene {
         let version = nu20_version(d)?;
         let layer = match layer {
             Some(l) => l,
-            None => layers::for_nu20(version)
-                .ok_or_else(|| Error::Invalid(format!("no layer for NU20 version {version}")))?,
+            None => layers::for_nu20(version).ok_or_else(|| {
+                Error::Invalid(format!(
+                    "no layer for NU20 version {version}: name the game (`--game`)"
+                ))
+            })?,
         };
         let size =
             u32::from_be_bytes(d.get(..4).ok_or(Error::Eof(0))?.try_into().unwrap()) as usize;
