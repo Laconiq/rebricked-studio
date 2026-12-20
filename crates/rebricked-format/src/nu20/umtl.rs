@@ -1,8 +1,11 @@
-//! `UMTL` (`0x48c100`), version 0x38: the materials, and the shader cache `BCSH` (`0x53bd10`) read inside it.
+//! `UMTL` (`0x48c100`), versions 0x2f to 0x38: the materials, and the shader cache `BCSH` (`0x53bd10`) read inside
+//! it.
 //!
 //! A material (`0x48b470`) has a fixed layout apart from its name and its two vertex declarations. Its fields are
 //! listed in [`MATERIAL`] in file order, under the names of the mod's `tools/nu20.py` (`u_xxx`: role unknown, named
-//! after its offset in the game's 0xdd0-byte material).
+//! after its offset in the game's 0xdd0-byte material). [`MATERIAL`] is the layout of version 0x38; [`rule`] says
+//! which fields, or which of their elements, an older version leaves out (kept as zero, or empty, in memory). Each
+//! rule was read off the game's version tests and checked against the reads of a material of that version.
 
 use super::serial::{Reader, Writer};
 use crate::error::{Result, format};
@@ -48,6 +51,8 @@ pub const MATERIAL: &[(&str, Code)] = &[
     // diffuse colour, ARGB
     ("colour", U32(1)),
     ("u_c94", U32(3)),
+    // before 0x31: four floats the game turns into bytes (0x47e840)
+    ("u_old_colour", F32(4)),
     ("u_ca0", U8(1)),
     ("u_ca4", F32(4)),
     ("u_cb4", U32(6)),
@@ -68,8 +73,13 @@ pub const MATERIAL: &[(&str, Code)] = &[
     ("u_d89", U8(1)),
     // blend (byte 0), alpha test (byte 1 bit 2, reference byte 3), two sides (byte 4 bit 1)
     ("render_bits", U8(17)),
+    // before 0x32 the game reads 30 bytes here (0x474320's older branch): render_bits then these
+    ("u_render_old", U8(13)),
+    ("u_old_d90", F32(3)),
     ("u_da0", U32(4)),
+    ("u_old_dac", F32(1)),
     ("colour_texture", U32(1)),
+    ("u_old_db0", U32(1)),
     ("u_db4", U8(1)),
     ("u_db5", U8(1)),
     ("u_db8", U16(2)),
@@ -81,6 +91,52 @@ pub const MATERIAL: &[(&str, Code)] = &[
     ("id", U32(1)),
     ("u_dc0", U32(1)),
 ];
+
+/// Which versions hold a field: from `since`, before `until`, and elements `(index, since)` present only from a later
+/// version.
+#[derive(Clone, Copy, Debug)]
+pub struct Rule {
+    pub since: u32,
+    pub until: u32,
+    pub late: &'static [(usize, u32)],
+}
+
+pub fn rule(field: &str) -> Rule {
+    let r = |since, until, late| Rule { since, until, late };
+    match field {
+        "u_flag0" => r(0x30, u32::MAX, &[]),
+        "stage_flags" => r(0, u32::MAX, &[(9, 0x33), (56, 0x32)]),
+        "shaders" => r(
+            0,
+            u32::MAX,
+            &[
+                (24, 0x33),
+                (25, 0x33),
+                (26, 0x33),
+                (27, 0x33),
+                (28, 0x33),
+                (29, 0x33),
+            ],
+        ),
+        "u_a8c" => r(0x34, u32::MAX, &[]),
+        "u_dbc" => r(0, u32::MAX, &[(7, 0x37)]),
+        "u_old_colour" | "u_old_d90" | "u_old_dac" => r(0, 0x31, &[]),
+        "u_render_old" | "u_old_db0" => r(0, 0x32, &[]),
+        _ => r(0, u32::MAX, &[]),
+    }
+}
+
+impl Rule {
+    fn holds(&self, version: u32) -> bool {
+        (self.since..self.until).contains(&version)
+    }
+
+    fn element(&self, i: usize, version: u32) -> bool {
+        self.late
+            .iter()
+            .all(|&(j, since)| j != i || version >= since)
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -129,13 +185,33 @@ impl Material {
         }
     }
 
-    fn read(r: &mut Reader) -> Result<Material> {
+    fn read(r: &mut Reader, version: u32) -> Result<Material> {
         let mut values = Vec::with_capacity(MATERIAL.len());
-        for &(_, code) in MATERIAL {
+        for &(name, code) in MATERIAL {
+            let rule = rule(name);
+            if !rule.holds(version) {
+                values.push(match code {
+                    U32(_) => Value::U32(Vec::new()),
+                    F32(_) => Value::F32(Vec::new()),
+                    U8(_) => Value::U8(Vec::new()),
+                    U16(_) => Value::U16(Vec::new()),
+                    _ => unreachable!("{name} is always read"),
+                });
+                continue;
+            }
+            let has = |i| rule.element(i, version);
             values.push(match code {
-                U32(n) => Value::U32((0..n).map(|_| r.u32()).collect::<Result<_>>()?),
+                U32(n) => Value::U32(
+                    (0..n)
+                        .map(|i| if has(i) { r.u32() } else { Ok(0) })
+                        .collect::<Result<_>>()?,
+                ),
                 F32(n) => Value::F32((0..n).map(|_| r.f32()).collect::<Result<_>>()?),
-                U8(n) => Value::U8(r.raw(n)?.to_vec()),
+                U8(n) => Value::U8(
+                    (0..n)
+                        .map(|i| if has(i) { r.u8() } else { Ok(0) })
+                        .collect::<Result<_>>()?,
+                ),
                 U16(n) => Value::U16((0..n).map(|_| r.u16()).collect::<Result<_>>()?),
                 Name => Value::Name(r.bytes()?),
                 Declaration => {
@@ -160,12 +236,25 @@ impl Material {
         Ok(Material { values })
     }
 
-    fn write(&self, w: &mut Writer) {
-        for v in &self.values {
+    fn write(&self, w: &mut Writer, version: u32) {
+        for (v, &(name, _)) in self.values.iter().zip(MATERIAL) {
+            let rule = rule(name);
+            if !rule.holds(version) {
+                continue;
+            }
+            let has = |i| rule.element(i, version);
             match v {
-                Value::U32(v) => w.u32s(v),
+                Value::U32(v) => v
+                    .iter()
+                    .enumerate()
+                    .filter(|&(i, _)| has(i))
+                    .for_each(|(_, &x)| w.u32(x)),
                 Value::F32(v) => w.f32s(v),
-                Value::U8(v) => w.raw(v),
+                Value::U8(v) => v
+                    .iter()
+                    .enumerate()
+                    .filter(|&(i, _)| has(i))
+                    .for_each(|(_, &x)| w.u8(x)),
                 Value::U16(v) => v.iter().for_each(|&x| w.u16(x)),
                 Value::Name(b) => w.bytes(b),
                 Value::Declaration(d) => {
@@ -221,7 +310,7 @@ impl Materials {
         r.pointer(|r| {
             let version = r.chunk("UMTL")?;
             let count = r.u32()?;
-            let materials = r.array(Material::read)?;
+            let materials = r.array(|r| Material::read(r, version))?;
             let flag = r.u8()?;
             let shaders = if flag != 0 {
                 let at = r.p;
@@ -262,7 +351,7 @@ impl Materials {
         w.pointer(this, |w, m| {
             w.chunk("UMTL", m.version);
             w.u32(m.count);
-            w.array(&m.materials, |w, x| x.write(w));
+            w.array(&m.materials, |w, x| x.write(w, m.version));
             match &m.shaders {
                 None => w.u8(0),
                 Some(c) => {

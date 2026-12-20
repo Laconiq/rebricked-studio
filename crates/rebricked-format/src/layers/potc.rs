@@ -3,7 +3,7 @@ use super::Layer;
 /// LEGO Pirates of the Caribbean: The Video Game (PC, Steam), scenes in NU20 version 18.
 ///
 /// Typed chunk versions: those whose layout was checked against the game's reader (the mod's `docs/nu20.md`). Others
-/// exist in the game (older `UMTL`, `DISP` 7) and stay opaque.
+/// would stay opaque.
 pub struct Potc;
 
 impl Layer for Potc {
@@ -36,7 +36,7 @@ impl Layer for Potc {
                 | ("TXGH", 5..=7)
                 | ("BNDS", 0xf..=0x12)
                 | ("MESH", 0x2f)
-                | ("UMTL", 0x37 | 0x38)
+                | ("UMTL", 0x2f..=0x38)
                 | ("BCSH", 6)
                 | ("DISP", 7 | 8)
                 | ("LMDT", 1 | 2)
